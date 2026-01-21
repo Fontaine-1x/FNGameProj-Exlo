@@ -1,4 +1,4 @@
-# ExloFNUproject-8.51 / 9.10
+# ExloFNUproject / 9.10
 
 > This is a Unreal Project for modding a old Version of Fortnite (8.51) / (9.10) which has every c++ class recreated
 
