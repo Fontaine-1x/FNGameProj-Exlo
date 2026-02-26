@@ -8,5 +8,10 @@ class UAthenaBackpackItemDefinition : public UAthenaCharacterPartItemDefinition 
     GENERATED_BODY()
 public:
     UAthenaBackpackItemDefinition();
+
+		virtual FPrimaryAssetId GetPrimaryAssetId() const override
+		{
+			return FPrimaryAssetId("AthenaBackpack", GetFName());
+		}
 };
 
