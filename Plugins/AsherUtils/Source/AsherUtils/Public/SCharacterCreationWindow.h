@@ -39,11 +39,14 @@ private:
 	FString BaseCPPath;
 	FString BaseCIDPath;
 	FString FrontEndItemMontagePath;
+	FString CustomSurgePath;
 
 	// UI Callbacks
 	FReply OnCreateCharacterClicked();
 	FReply OnCancelClicked();
 	
+	void OnCustomSurgePathChanged(const FText& NewText);
+	FReply OnBrowseSurgePath();
 	void OnSkinCodeNameChanged(const FText& NewText);
 	void OnDisplayNameChanged(const FText& NewText);
 	void OnDescriptionChanged(const FText& NewText);

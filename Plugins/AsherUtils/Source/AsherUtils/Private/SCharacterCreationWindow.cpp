@@ -115,6 +115,7 @@ void SCharacterCreationWindow::Construct(const FArguments& InArgs)
 	BaseCPPath = TEXT("");
 	BaseCIDPath = TEXT("");
 	FrontEndItemMontagePath = TEXT("");
+	CustomSurgePath = TEXT("");
 	
 	// Initialize thumbnail pool
 	ThumbnailPool = MakeShareable(new FAssetThumbnailPool(24, false));
@@ -335,6 +336,43 @@ void SCharacterCreationWindow::Construct(const FArguments& InArgs)
 				*/
 
 				
+				// Output Path (SurgePath override)
+				+ SScrollBox::Slot()
+				.Padding(0, 2)
+				[
+					SNew(SHorizontalBox)
+					+ SHorizontalBox::Slot()
+					.AutoWidth()
+					.VAlign(VAlign_Center)
+					.Padding(0, 0, 10, 0)
+					[
+						SNew(SBox)
+						.WidthOverride(120)
+						[
+							SNew(STextBlock)
+							.Text(LOCTEXT("OutputPath", "Output Path"))
+							.ToolTipText(LOCTEXT("OutputPathTip", "Override the output folder. Leave blank to auto-generate: /Game/Surge/Characters/{Gender}/{CID}"))
+						]
+					]
+					+ SHorizontalBox::Slot()
+					.FillWidth(1.0f)
+					[
+						SNew(SEditableTextBox)
+						.Text_Lambda([this]() { return FText::FromString(CustomSurgePath); })
+						.HintText(LOCTEXT("OutputPathHint", "/Game/Surge/Characters/{Gender}/{CID}  (auto)"))
+						.OnTextChanged(this, &SCharacterCreationWindow::OnCustomSurgePathChanged)
+					]
+					+ SHorizontalBox::Slot()
+					.AutoWidth()
+					.Padding(4, 0, 0, 0)
+					[
+						SNew(SButton)
+						.Text(LOCTEXT("BrowsePath", "..."))
+						.ToolTipText(LOCTEXT("BrowsePathTip", "Browse for an output folder in the Content Browser"))
+						.OnClicked(this, &SCharacterCreationWindow::OnBrowseSurgePath)
+					]
+				]
+
 				// Separator
 				+ SScrollBox::Slot()
 				.Padding(0, 10)
@@ -501,6 +539,45 @@ void SCharacterCreationWindow::OnNotifyTypeChanged(const FText& NewText)
 	NotifyType = NewText.ToString();
 }
 
+void SCharacterCreationWindow::OnCustomSurgePathChanged(const FText& NewText)
+{
+	CustomSurgePath = NewText.ToString();
+}
+
+FReply SCharacterCreationWindow::OnBrowseSurgePath()
+{
+	FContentBrowserModule& ContentBrowserModule = FModuleManager::LoadModuleChecked<FContentBrowserModule>("ContentBrowser");
+
+	FPathPickerConfig PathPickerConfig;
+	PathPickerConfig.DefaultPath = CustomSurgePath.IsEmpty() ? TEXT("/Game") : CustomSurgePath;
+	PathPickerConfig.bAllowContextMenu = false;
+	PathPickerConfig.bFocusSearchBoxWhenOpened = true;
+	PathPickerConfig.OnPathSelected = FOnPathSelected::CreateLambda([this](const FString& SelectedPath)
+	{
+		CustomSurgePath = SelectedPath;
+		FSlateApplication::Get().DismissAllMenus();
+	});
+
+	TSharedRef<SWidget> PathPickerWidget = ContentBrowserModule.Get().CreatePathPicker(PathPickerConfig);
+
+	TSharedRef<SWidget> PickerPopup = SNew(SBox)
+		.WidthOverride(300.0f)
+		.HeightOverride(400.0f)
+		[
+			PathPickerWidget
+		];
+
+	FSlateApplication::Get().PushMenu(
+		ParentWindow.ToSharedRef(),
+		FWidgetPath(),
+		PickerPopup,
+		FSlateApplication::Get().GetCursorPos(),
+		FPopupTransitionEffect(FPopupTransitionEffect::ContextMenu)
+	);
+
+	return FReply::Handled();
+}
+
 FReply SCharacterCreationWindow::OnCreateCharacterClicked()
 {
 	SaveSettings();
@@ -571,6 +648,7 @@ void SCharacterCreationWindow::LoadSettings()
 	GConfig->GetString(TEXT("AsherUtils"), TEXT("BaseCPPath"), BaseCPPath, GEditorPerProjectIni);
 	GConfig->GetString(TEXT("AsherUtils"), TEXT("BaseCIDPath"), BaseCIDPath, GEditorPerProjectIni);
 	GConfig->GetString(TEXT("AsherUtils"), TEXT("FrontEndItemMontagePath"), FrontEndItemMontagePath, GEditorPerProjectIni);
+	GConfig->GetString(TEXT("AsherUtils"), TEXT("CustomSurgePath"), CustomSurgePath, GEditorPerProjectIni);
 }
 
 void SCharacterCreationWindow::SaveSettings()
@@ -584,6 +662,7 @@ void SCharacterCreationWindow::SaveSettings()
 	GConfig->SetString(TEXT("AsherUtils"), TEXT("BaseCPPath"), *BaseCPPath, GEditorPerProjectIni);
 	GConfig->SetString(TEXT("AsherUtils"), TEXT("BaseCIDPath"), *BaseCIDPath, GEditorPerProjectIni);
 	GConfig->SetString(TEXT("AsherUtils"), TEXT("FrontEndItemMontagePath"), *FrontEndItemMontagePath, GEditorPerProjectIni);
+	GConfig->SetString(TEXT("AsherUtils"), TEXT("CustomSurgePath"), *CustomSurgePath, GEditorPerProjectIni);
 	GConfig->Flush(false, GEditorPerProjectIni);
 }
 
@@ -651,7 +730,16 @@ void SCharacterCreationWindow::CreateCharacterAssets()
 	
 	// Folder structure: Parts in /Game/Surge/Characters/{Gender}/{ID}/CharacterParts/
 	// CID in /Game/Athena/Items/Cosmetics/Characters/
-	FString SurgePath = FString::Printf(TEXT("/Game/Surge/Characters/%s/%s"), *GenderFolder, *SkinCodeName);
+	// Use custom output path if the user specified one, otherwise auto-generate
+	FString SurgePath;
+	if (!CustomSurgePath.IsEmpty())
+	{
+		SurgePath = CustomSurgePath;
+	}
+	else
+	{
+		SurgePath = FString::Printf(TEXT("/Game/Surge/Characters/%s/%s"), *GenderFolder, *SkinCodeName);
+	}
 	FString PartsPath = SurgePath / TEXT("CharacterParts");
 	FString CharacterDefPath = TEXT("/Game/Athena/Items/Cosmetics/Characters");
 	
