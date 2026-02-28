@@ -13,6 +13,7 @@
 #include "FortHeroType.h"
 #include "FortHeroSpecialization.h"
 #include "CustomCharacterPart.h"
+#include "CustomCharacterFaceData.h"
 #include "AssetRegistryModule.h"
 #include "Misc/MessageDialog.h"
 #include "ContentBrowserModule.h"
@@ -817,78 +818,109 @@ void SCharacterCreationWindow::CreateCharacterAssets()
 				}
 			}
 			
-			// Initialize AdditionalData based on part type
-#if WITH_EDITOR
-			FPropertyChangedEvent PropChangeEvent(nullptr);
-			CharacterPart->PostEditChangeProperty(PropChangeEvent);
-			
-			// Set ABP if provided and AdditionalData supports it using reflection
-			if (!PartInfo.ABPPath.IsEmpty())
+			// --- FaceAcc special handling ---
+			// For the Face (FaceAcc) part: assign UCustomCharacterFaceData as AdditionalData
+			// and clear MasterSkeletalMeshes directly on the CharacterPart.
+			// For all other parts: use PostEditChangeProperty to let UE initialise AdditionalData
+			// normally, then set the ABP via reflection.
+			if (PartInfo.Type == EFortCustomPartType::Face)
 			{
-				// AnimBlueprints need "_C" appended to get the generated class
-				FString ABPClassPath = PartInfo.ABPPath;
-				if (!ABPClassPath.EndsWith(TEXT("_C")))
+				// Create a UCustomCharacterFaceData instance owned by this package
+				UCustomCharacterFaceData* FaceData = NewObject<UCustomCharacterFaceData>(
+					CharacterPart, UCustomCharacterFaceData::StaticClass(),
+					NAME_None, RF_Public | RF_Standalone);
+				
+				UProperty* AdditionalDataProp = CharacterPart->GetClass()->FindPropertyByName(FName("AdditionalData"));
+				if (AdditionalDataProp)
 				{
-					ABPClassPath += TEXT("_C");
+					UObject** AdditionalDataPtr = AdditionalDataProp->ContainerPtrToValuePtr<UObject*>(CharacterPart);
+					if (AdditionalDataPtr)
+					{
+						*AdditionalDataPtr = FaceData;
+					}
 				}
 				
-				UClass* ABPClass = LoadObject<UClass>(nullptr, *ABPClassPath);
-				if (ABPClass)
+				// Clear MasterSkeletalMeshes on the part itself (not on AdditionalData)
+				UProperty* MasterMeshesProp = CharacterPart->GetClass()->FindPropertyByName(FName("MasterSkeletalMeshes"));
+				if (MasterMeshesProp)
 				{
-					UProperty* AdditionalDataProperty = CharacterPart->GetClass()->FindPropertyByName(FName("AdditionalData"));
-					if (AdditionalDataProperty)
+					TArray<TSoftObjectPtr<USkeletalMesh>>* MasterMeshesPtr = MasterMeshesProp->ContainerPtrToValuePtr<TArray<TSoftObjectPtr<USkeletalMesh>>>(CharacterPart);
+					if (MasterMeshesPtr)
 					{
-						UObject** AdditionalDataPtr = AdditionalDataProperty->ContainerPtrToValuePtr<UObject*>(CharacterPart);
-						if (AdditionalDataPtr && *AdditionalDataPtr)
+						MasterMeshesPtr->Empty();
+					}
+				}
+				
+				// Set ABP on FaceData if provided
+				if (!PartInfo.ABPPath.IsEmpty())
+				{
+					FString ABPClassPath = PartInfo.ABPPath;
+					if (!ABPClassPath.EndsWith(TEXT("_C")))
+					{
+						ABPClassPath += TEXT("_C");
+					}
+					UClass* ABPClass = LoadObject<UClass>(nullptr, *ABPClassPath);
+					if (ABPClass)
+					{
+						UProperty* AnimClassProp = FaceData->GetClass()->FindPropertyByName(FName("AnimClass"));
+						if (AnimClassProp)
 						{
-							UObject* AdditionalData = *AdditionalDataPtr;
-							
-							// Try to find AnimClass property on the AdditionalData object
-							UProperty* AnimClassProperty = AdditionalData->GetClass()->FindPropertyByName(FName("AnimClass"));
-							if (AnimClassProperty)
+							TSoftClassPtr<UAnimInstance>* AnimClassPtr = AnimClassProp->ContainerPtrToValuePtr<TSoftClassPtr<UAnimInstance>>(FaceData);
+							if (AnimClassPtr)
 							{
-								TSoftClassPtr<UAnimInstance>* AnimClassPtr = AnimClassProperty->ContainerPtrToValuePtr<TSoftClassPtr<UAnimInstance>>(AdditionalData);
-								if (AnimClassPtr)
+								*AnimClassPtr = TSoftClassPtr<UAnimInstance>(ABPClass);
+							}
+						}
+					}
+				}
+#if WITH_EDITOR
+				FPropertyChangedEvent PropChangeEvent(nullptr);
+				CharacterPart->PostEditChangeProperty(PropChangeEvent);
+#endif
+			}
+			else
+			{
+				// Head / Body: let UE initialise AdditionalData via PostEditChangeProperty,
+				// then wire up the ABP and leave MasterSkeletalMeshes alone.
+#if WITH_EDITOR
+				FPropertyChangedEvent PropChangeEvent(nullptr);
+				CharacterPart->PostEditChangeProperty(PropChangeEvent);
+				
+				if (!PartInfo.ABPPath.IsEmpty())
+				{
+					FString ABPClassPath = PartInfo.ABPPath;
+					if (!ABPClassPath.EndsWith(TEXT("_C")))
+					{
+						ABPClassPath += TEXT("_C");
+					}
+					UClass* ABPClass = LoadObject<UClass>(nullptr, *ABPClassPath);
+					if (ABPClass)
+					{
+						UProperty* AdditionalDataProp = CharacterPart->GetClass()->FindPropertyByName(FName("AdditionalData"));
+						if (AdditionalDataProp)
+						{
+							UObject** AdditionalDataPtr = AdditionalDataProp->ContainerPtrToValuePtr<UObject*>(CharacterPart);
+							if (AdditionalDataPtr && *AdditionalDataPtr)
+							{
+								UObject* AdditionalData = *AdditionalDataPtr;
+								UProperty* AnimClassProp = AdditionalData->GetClass()->FindPropertyByName(FName("AnimClass"));
+								if (AnimClassProp)
 								{
-									*AnimClassPtr = TSoftClassPtr<UAnimInstance>(ABPClass);
-									
-									// Mark AdditionalData as modified to refresh UI
-									AdditionalData->MarkPackageDirty();
-									AdditionalData->PostEditChange();
+									TSoftClassPtr<UAnimInstance>* AnimClassPtr = AnimClassProp->ContainerPtrToValuePtr<TSoftClassPtr<UAnimInstance>>(AdditionalData);
+									if (AnimClassPtr)
+									{
+										*AnimClassPtr = TSoftClassPtr<UAnimInstance>(ABPClass);
+										AdditionalData->MarkPackageDirty();
+										AdditionalData->PostEditChange();
+									}
 								}
 							}
 						}
 					}
 				}
-			}
-			
-			// Call PostEditChange again after all properties are set
-			CharacterPart->PostEditChangeProperty(PropChangeEvent);
+				
+				CharacterPart->PostEditChangeProperty(PropChangeEvent);
 #endif
-			
-			// Clear MasterSkeletalMesh from Head and FaceAcc parts ONLY (Body keeps it)
-			if (PartInfo.Type == EFortCustomPartType::Head || PartInfo.Type == EFortCustomPartType::Face)
-			{
-				UProperty* AdditionalDataProperty = CharacterPart->GetClass()->FindPropertyByName(FName("AdditionalData"));
-				if (AdditionalDataProperty)
-				{
-					UObject** AdditionalDataPtr = AdditionalDataProperty->ContainerPtrToValuePtr<UObject*>(CharacterPart);
-					if (AdditionalDataPtr && *AdditionalDataPtr)
-					{
-						UObject* AdditionalData = *AdditionalDataPtr;
-						
-						// Clear MasterSkeletalMesh
-						UProperty* MasterSkeletalMeshProperty = AdditionalData->GetClass()->FindPropertyByName(FName("MasterSkeletalMesh"));
-						if (MasterSkeletalMeshProperty)
-						{
-							TSoftObjectPtr<USkeletalMesh>* MasterSkeletalMeshPtr = MasterSkeletalMeshProperty->ContainerPtrToValuePtr<TSoftObjectPtr<USkeletalMesh>>(AdditionalData);
-							if (MasterSkeletalMeshPtr)
-							{
-								*MasterSkeletalMeshPtr = nullptr;
-							}
-						}
-					}
-				}
 			}
 			
 			FAssetRegistryModule::AssetCreated(CharacterPart);
@@ -999,7 +1031,25 @@ void SCharacterCreationWindow::CreateCharacterAssets()
 			}
 		}
 		
-		// Set icon on HeroType if provided
+		// Set LargePreviewImage (IconL) on HeroType if provided
+		if (!IconLPath.IsEmpty())
+		{
+			UTexture2D* IconL = LoadObject<UTexture2D>(nullptr, *IconLPath);
+			if (IconL)
+			{
+				UProperty* LargePreviewImageProperty = HeroType->GetClass()->FindPropertyByName(FName("LargePreviewImage"));
+				if (LargePreviewImageProperty)
+				{
+					TSoftObjectPtr<UTexture2D>* LargePreviewImagePtr = LargePreviewImageProperty->ContainerPtrToValuePtr<TSoftObjectPtr<UTexture2D>>(HeroType);
+					if (LargePreviewImagePtr)
+					{
+						*LargePreviewImagePtr = TSoftObjectPtr<UTexture2D>(IconL);
+					}
+				}
+			}
+		}
+		
+		// Set SmallPreviewImage (Icon) on HeroType if provided
 		if (!IconPath.IsEmpty())
 		{
 			UTexture2D* Icon = LoadObject<UTexture2D>(nullptr, *IconPath);
@@ -1012,6 +1062,24 @@ void SCharacterCreationWindow::CreateCharacterAssets()
 					if (SmallPreviewImagePtr)
 					{
 						*SmallPreviewImagePtr = TSoftObjectPtr<UTexture2D>(Icon);
+					}
+				}
+			}
+		}
+		
+		// Set FrontendAnimMontageIdleOverride on HeroType if provided
+		if (!FrontEndItemMontagePath.IsEmpty())
+		{
+			UAnimMontage* FrontendMontage = LoadObject<UAnimMontage>(nullptr, *FrontEndItemMontagePath);
+			if (FrontendMontage)
+			{
+				UProperty* FrontendMontageProperty = HeroType->GetClass()->FindPropertyByName(FName("FrontendAnimMontageIdleOverride"));
+				if (FrontendMontageProperty)
+				{
+					TSoftObjectPtr<UAnimMontage>* FrontendMontagePtr = FrontendMontageProperty->ContainerPtrToValuePtr<TSoftObjectPtr<UAnimMontage>>(HeroType);
+					if (FrontendMontagePtr)
+					{
+						*FrontendMontagePtr = TSoftObjectPtr<UAnimMontage>(FrontendMontage);
 					}
 				}
 			}
