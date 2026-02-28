@@ -1091,7 +1091,7 @@ void SCharacterCreationWindow::CreateCharacterAssets()
 	}
 	
 	// Create Athena Character Item Definition at /Game/Athena/Items/Cosmetics/Characters/Character_{ID}_Surge
-	FString CharacterDefName = FString::Printf(TEXT("Character_%s_Surge"), *SkinCodeName);
+	FString CharacterDefName = FString::Printf(TEXT("Character_%_A"), *SkinCodeName);
 	FString CharacterDefPackageName = CharacterDefPath / CharacterDefName;
 	
 	UPackage* CharacterDefPackage = CreatePackage(nullptr, *CharacterDefPackageName);
