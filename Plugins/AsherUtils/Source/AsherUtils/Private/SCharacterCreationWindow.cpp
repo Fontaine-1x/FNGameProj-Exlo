@@ -14,6 +14,7 @@
 #include "FortHeroSpecialization.h"
 #include "CustomCharacterPart.h"
 #include "CustomCharacterFaceData.h"
+#include "CustomCharacterHeadData.h"
 #include "AssetRegistryModule.h"
 #include "Misc/MessageDialog.h"
 #include "ContentBrowserModule.h"
@@ -878,14 +879,70 @@ void SCharacterCreationWindow::CreateCharacterAssets()
 				CharacterPart->PostEditChangeProperty(PropChangeEvent);
 #endif
 			}
-			else
+			else if (PartInfo.Type == EFortCustomPartType::Head)
 			{
-				// Head / Body: let UE initialise AdditionalData via PostEditChangeProperty,
-				// then wire up the ABP and leave MasterSkeletalMeshes alone.
+				// Head: assign UCustomCharacterHeadData as AdditionalData and clear MasterSkeletalMeshes,
+				// mirroring the same pattern used for FaceAcc.
+				UCustomCharacterHeadData* HeadData = NewObject<UCustomCharacterHeadData>(
+					CharacterPart, UCustomCharacterHeadData::StaticClass(),
+					NAME_None, RF_Public | RF_Standalone);
+
+				UProperty* AdditionalDataProp = CharacterPart->GetClass()->FindPropertyByName(FName("AdditionalData"));
+				if (AdditionalDataProp)
+				{
+					UObject** AdditionalDataPtr = AdditionalDataProp->ContainerPtrToValuePtr<UObject*>(CharacterPart);
+					if (AdditionalDataPtr)
+					{
+						*AdditionalDataPtr = HeadData;
+					}
+				}
+
+				// Clear MasterSkeletalMeshes on the part itself
+				UProperty* MasterMeshesProp = CharacterPart->GetClass()->FindPropertyByName(FName("MasterSkeletalMeshes"));
+				if (MasterMeshesProp)
+				{
+					TArray<TSoftObjectPtr<USkeletalMesh>>* MasterMeshesPtr = MasterMeshesProp->ContainerPtrToValuePtr<TArray<TSoftObjectPtr<USkeletalMesh>>>(CharacterPart);
+					if (MasterMeshesPtr)
+					{
+						MasterMeshesPtr->Empty();
+					}
+				}
+
+				// Set ABP on HeadData if provided
+				if (!PartInfo.ABPPath.IsEmpty())
+				{
+					FString ABPClassPath = PartInfo.ABPPath;
+					if (!ABPClassPath.EndsWith(TEXT("_C")))
+					{
+						ABPClassPath += TEXT("_C");
+					}
+					UClass* ABPClass = LoadObject<UClass>(nullptr, *ABPClassPath);
+					if (ABPClass)
+					{
+						UProperty* AnimClassProp = HeadData->GetClass()->FindPropertyByName(FName("AnimClass"));
+						if (AnimClassProp)
+						{
+							TSoftClassPtr<UAnimInstance>* AnimClassPtr = AnimClassProp->ContainerPtrToValuePtr<TSoftClassPtr<UAnimInstance>>(HeadData);
+							if (AnimClassPtr)
+							{
+								*AnimClassPtr = TSoftClassPtr<UAnimInstance>(ABPClass);
+							}
+						}
+					}
+				}
 #if WITH_EDITOR
 				FPropertyChangedEvent PropChangeEvent(nullptr);
 				CharacterPart->PostEditChangeProperty(PropChangeEvent);
-				
+#endif
+			}
+			else
+			{
+				// Body: let UE initialise AdditionalData via PostEditChangeProperty,
+				// then wire up the ABP. MasterSkeletalMeshes is left intact on Body.
+#if WITH_EDITOR
+				FPropertyChangedEvent PropChangeEvent(nullptr);
+				CharacterPart->PostEditChangeProperty(PropChangeEvent);
+
 				if (!PartInfo.ABPPath.IsEmpty())
 				{
 					FString ABPClassPath = PartInfo.ABPPath;
@@ -918,7 +975,7 @@ void SCharacterCreationWindow::CreateCharacterAssets()
 						}
 					}
 				}
-				
+
 				CharacterPart->PostEditChangeProperty(PropChangeEvent);
 #endif
 			}
@@ -1090,7 +1147,7 @@ void SCharacterCreationWindow::CreateCharacterAssets()
 		CreatedAssets.Add(HeroType);
 	}
 	
-	// Create Athena Character Item Definition at /Game/Athena/Items/Cosmetics/Characters/Character_{ID}_Surge
+	// Create Athena Character Item Definition at /Game/Athena/Items/Cosmetics/Characters/Character_{ID}_A
 	FString CharacterDefName = FString::Printf(TEXT("Character_%_A"), *SkinCodeName);
 	FString CharacterDefPackageName = CharacterDefPath / CharacterDefName;
 	
