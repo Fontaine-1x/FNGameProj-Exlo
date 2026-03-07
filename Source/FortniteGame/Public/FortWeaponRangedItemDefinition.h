@@ -82,6 +82,6 @@ public:
     
     UFUNCTION(BlueprintCallable, BlueprintPure)
     bool DoNotAllowDoublePump() const;
-    
+  
 };
 

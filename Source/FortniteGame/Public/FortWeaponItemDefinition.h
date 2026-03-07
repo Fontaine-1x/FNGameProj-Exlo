@@ -267,6 +267,13 @@ public:
     
     UFUNCTION(BlueprintCallable, BlueprintPure)
     bool AlwaysChargeUpToMin() const;
-    
+  
+
+	public:
+		virtual FPrimaryAssetId GetPrimaryAssetId() const override
+		{
+			return FPrimaryAssetId("Weapon", GetFName());
+		}
+
 };
 
