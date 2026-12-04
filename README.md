@@ -6,6 +6,14 @@ Exlo is a recreated Unreal Engine project based on Fortnite version **9.10**. It
 
 This project is available for anyone interested in exploring how Fortnite 9.10 works and how its systems are built. It can also be used as a foundation for creating and experimenting with their own modding projects.
 
+## Why Open Source?
+
+Following the end of Exlo, we've decided to make some of its source code open source and available to everyone.
+
+We hope the community can use these projects to learn, experiment, build upon them, and perhaps even take them further.
+
+Thank you to everyone who has been part of Exlo and supported us along the way. ❤️
+
 ## Contents
 
 - Fortnite 9.10 Unreal Engine project.
