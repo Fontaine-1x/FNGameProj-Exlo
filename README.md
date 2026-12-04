@@ -1,28 +1,35 @@
-# Exlo-FNUproject / 9.10
+# Exlo – Fortnite 9.10 Unreal Engine Project
 
-> This is a Unreal Project for modding a old Version of Fortnite (9.10) which has every c++ class recreated
+Exlo is a recreated Unreal Engine project based on Fortnite version **9.10**. It contains recreated C++ classes, game structures, and various fixes and additions made by the modding community.
 
-## How To use
+## About
 
-#### Installation
+This repository provides access to the Exlo project for anyone interested in Fortnite's older Unreal Engine builds and game modding. It serves as a reference for developers and a starting point for further experimentation and development.
 
-All desktop editions of [Visual Studio 2017+]((http://www.visualstudio.com/products/visual-studio-community-vs)) can build this Project
+## Contents
 
-To install the correct components for this Project , make sure the Game Development with C++ workload is checked. Under the Installation Details section on the right, also choose the following components:
--   **C++ profiling tools**
--   **Windows 10 SDK**
--   **Unreal Engine Installer**
-Right click the *FortniteGame.uproject* and Switch Unreal Engine version... to the coressponding unreal version for this Project which can be found [here](https://drive.google.com/u/1/uc?id=18_WeNsO-NSCEP-WNFmmi2ugSUSfEbsgQ&export=download)
+- Fortnite 9.10 Unreal Engine project.
+- Recreated C++ classes.
+- Game structures and project configurations.
+- Various community contributions and improvements.
 
-Right click the *FortniteGame.uproject* and Generate Visual Studio Project Files then open the *FortniteGame.sln* and build the Project with Visual Studio
+## Installation
 
-Now launch the Project by launching the *FortniteGame.uproject*
+1. Install Visual Studio 2017 or newer with the **Game Development with C++** workload.
+2. Make sure C++ Profiling Tools and the Windows 10 SDK are installed.
+3. Right-click `FortniteGame.uproject` and select **Switch Unreal Engine Version**.
+4. Select the required engine version: [Download here](https://drive.google.com/u/1/uc?id=18_WeNsO-NSCEP-WNFmmi2ugSUSfEbsgQ&export=download).
+5. Generate Visual Studio project files, open `FortniteGame.sln`, and build the project.
+6. Open `FortniteGame.uproject` to launch it.
 
----
-## Credit
+## Credits
 
-- [Zylox](https://twitter.com/zyloxmods) - Code fixes and additions
-- [boredcrow24](https://twitter.com/boredcrow24) - Code fixes and additions
-- [RE-UE4SS](https://github.com/UE4SS-RE/RE-UE4SS) - UHT Dump
-- [UE4GameProjectGenerator](https://github.com/Buckminsterfullerene02/UE4GameProjectGenerator) - Project generation
-- All the Modders that contributed to the Exlo Uproject.
+- [Zylox](https://twitter.com/zyloxmods) – Code fixes and additions.
+- [boredcrow24](https://twitter.com/boredcrow24) – Code fixes and additions.
+- [RE-UE4SS](https://github.com/UE4SS-RE/RE-UE4SS) – UHT dump.
+- [UE4GameProjectGenerator](https://github.com/Buckminsterfullerene02/UE4GameProjectGenerator) – Project generation.
+- Everyone else who contributed to Exlo.
+
+## Disclaimer
+
+This project is provided as is, without official support. Fortnite and its associated assets belong to Epic Games. Exlo is an independent community project and is not affiliated with or endorsed by Epic Games.
